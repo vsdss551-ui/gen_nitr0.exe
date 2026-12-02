@@ -1,33 +1,22 @@
-name: Build EXE
-
+name: Build
 on:
-  workflow_dispatch:
   push:
-    branches: [ main ]
-
+  workflow_dispatch:
 jobs:
   build:
-    runs-on: windows-latest
-
+    runs-on: ubuntu-latest
     steps:
-      - name: Pobierz kod
-        uses: actions/checkout@v4
-
-      - name: Ustaw Pythona
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          python-version: '3.11'
-
-      - name: Zainstaluj zależności
-        run: |
-          pip install pyinstaller
-          if (Test-Path requirements.txt) { pip install -r requirements.txt }
-
-      - name: Zbuduj EXE
-        run: pyinstaller --onefile main.py
-
-      - name: Wgraj EXE jako artifact
-        uses: actions/upload-artifact@v4
+          distribution: temurin
+          java-version: '21'
+      - name: Rozpakuj
+        run: unzip -q SharkHubItems-source.zip
+      - name: Build
+        run: mvn -B clean package
+        working-directory: SharkHubItems
+      - uses: actions/upload-artifact@v4
         with:
-          name: moj-program
-          path: dist/*.exe
+          name: SharkHubItems-jar
+          path: SharkHubItems/target/sharkhub-items-1.0.0.jar
