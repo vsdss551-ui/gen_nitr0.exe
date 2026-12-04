@@ -8,14 +8,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Find project
+        id: p
+        run: |
+          f=$(find . -name settings.gradle -not -path './.git/*' | head -n1)
+          echo "Found: $f"
+          ls -a
+          echo "dir=$(dirname "${f:-./x}")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      - run: chmod +x gradlew
-      - run: ./gradlew build --stacktrace
+        with:
+          gradle-version: 8.12
+      - run: gradle build --stacktrace
+        working-directory: ${{ steps.p.outputs.dir }}
       - uses: actions/upload-artifact@v4
         with:
           name: sharkfree-jar
-          path: build/libs/*.jar
+          path: ${{ steps.p.outputs.dir }}/build/libs/*.jar
