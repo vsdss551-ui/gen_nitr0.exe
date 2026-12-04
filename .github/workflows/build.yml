@@ -1,7 +1,6 @@
 name: build
 on:
   push:
-  pull_request:
   workflow_dispatch:
 jobs:
   build:
@@ -12,9 +11,15 @@ jobs:
         id: p
         run: |
           f=$(find . -name settings.gradle -not -path './.git/*' | head -n1)
+          if [ -z "$f" ]; then
+            z=$(find . -maxdepth 2 -iname '*.zip' -not -path './.git/*' | head -n1)
+            echo "Zip: $z"
+            [ -z "$z" ] && { echo "Brak settings.gradle i brak pliku ZIP w repo"; ls -a; exit 1; }
+            mkdir -p /tmp/proj && unzip -q "$z" -d /tmp/proj
+            f=$(find /tmp/proj -name settings.gradle | head -n1)
+          fi
           echo "Found: $f"
-          ls -a
-          echo "dir=$(dirname "${f:-./x}")" >> "$GITHUB_OUTPUT"
+          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
