@@ -1,6 +1,7 @@
-name: Build
+name: build
 on:
   push:
+  pull_request:
   workflow_dispatch:
 jobs:
   build:
@@ -10,13 +11,11 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
-      - name: Rozpakuj
-        run: unzip -q SharkHubItems-source.zip
-      - name: Build
-        run: mvn -B clean package
-        working-directory: SharkHubItems
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew
+      - run: ./gradlew build --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: SharkHubItems-jar
-          path: SharkHubItems/target/sharkhub-items-1.0.0.jar
+          name: sharkfree-jar
+          path: build/libs/*.jar
