@@ -14,7 +14,7 @@ jobs:
           if [ -z "$f" ]; then
             z=$(find . -maxdepth 2 -iname '*.zip' -not -path './.git/*' | head -n1)
             echo "Zip: $z"
-            [ -z "$z" ] && { echo "Brak settings.gradle i brak pliku ZIP w repo"; ls -a; exit 1; }
+            [ -z "$z" ] && { echo "BRAK settings.gradle i ZIP w repo:"; ls -a; exit 1; }
             mkdir -p /tmp/proj && unzip -q "$z" -d /tmp/proj
             f=$(find /tmp/proj -name settings.gradle | head -n1)
           fi
@@ -27,8 +27,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.12
-      - run: gradle build --stacktrace
+      - name: Build
         working-directory: ${{ steps.p.outputs.dir }}
+        run: |
+          set -o pipefail
+          gradle build --stacktrace 2>&1 | tee /tmp/build.log
+      - name: Podsumowanie bledow
+        if: failure()
+        run: |
+          {
+            echo '### Bledy'
+            echo '```'
+            (grep -E "error:|What went wrong|Could not|FAILURE|BRAK" /tmp/build.log || tail -n 25 /tmp/build.log) 2>/dev/null | head -70
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: sharkfree-jar
