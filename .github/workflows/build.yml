@@ -1,47 +1,39 @@
-name: build
+name: Build xzy client 1.21.4
+
 on:
   push:
+  pull_request:
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Find project
-        id: p
-        run: |
-          f=$(find . -name settings.gradle -not -path './.git/*' | head -n1)
-          if [ -z "$f" ]; then
-            z=$(find . -maxdepth 2 -iname '*.zip' -not -path './.git/*' | head -n1)
-            echo "Zip: $z"
-            [ -z "$z" ] && { echo "BRAK settings.gradle i ZIP w repo:"; ls -a; exit 1; }
-            mkdir -p /tmp/proj && unzip -q "$z" -d /tmp/proj
-            f=$(find /tmp/proj -name settings.gradle | head -n1)
-          fi
-          echo "Found: $f"
-          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-java@v4
+      - name: Pobierz kod
+        uses: actions/checkout@v4
+
+      - name: Zainstaluj Java 25 (Gradle tego wymaga, mod kompiluje się na Javie 21)
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.12
-      - name: Build
-        working-directory: ${{ steps.p.outputs.dir }}
+          java-version: 25
+
+      - name: Zbuduj moda na 1.21.4
         run: |
-          set -o pipefail
-          gradle build --stacktrace 2>&1 | tee /tmp/build.log
-      - name: Podsumowanie bledow
-        if: failure()
+          chmod +x gradlew
+          ./gradlew :1.21.4:build --no-daemon
+
+      - name: Zbierz gotowy jar
         run: |
-          {
-            echo '### Bledy'
-            echo '```'
-            (grep -E "error:|What went wrong|Could not|FAILURE|BRAK" /tmp/build.log || tail -n 25 /tmp/build.log) 2>/dev/null | head -70
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+          mkdir -p out
+          find versions/1.21.4/build/libs build/libs -name '*.jar' \
+            ! -name '*-sources.jar' ! -name '*-dev*.jar' \
+            -exec cp {} out/ \; 2>/dev/null || true
+          ls -la out
+
+      - name: Wrzuć jar jako artefakt
+        uses: actions/upload-artifact@v4
         with:
-          name: sharkfree-jar
-          path: ${{ steps.p.outputs.dir }}/build/libs/*.jar
+          name: xzyclient-1.21.4
+          path: out/*.jar
+          if-no-files-found: error
