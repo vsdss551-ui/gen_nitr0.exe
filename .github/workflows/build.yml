@@ -2,7 +2,6 @@ name: Build xzy client 1.21.4
 
 on:
   push:
-  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -12,24 +11,52 @@ jobs:
       - name: Pobierz kod
         uses: actions/checkout@v4
 
-      - name: Zainstaluj Java 25 (Gradle tego wymaga, mod kompiluje się na Javie 21)
+      - name: Znajdź projekt (folder z settings.gradle albo zip)
+        id: find
+        run: |
+          f=$(find . -name 'settings.gradle*' -not -path './.git/*' | head -n1)
+          if [ -z "$f" ]; then
+            z=$(find . -maxdepth 2 -iname '*.zip' -not -path './.git/*' | head -n1)
+            if [ -z "$z" ]; then
+              echo "BRAK projektu i ZIP w repo"
+              ls -la
+              exit 1
+            fi
+            echo "Rozpakowuję: $z"
+            mkdir -p /tmp/proj
+            unzip -q "$z" -d /tmp/proj
+            f=$(find /tmp/proj -name 'settings.gradle*' | head -n1)
+          fi
+          if [ -z "$f" ]; then
+            echo "BRAK settings.gradle w projekcie"
+            exit 1
+          fi
+          dir=$(dirname "$f")
+          echo "Projekt: $dir"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+
+      - name: Java 25 (Gradle tego wymaga, mod kompiluje się na Javie 21)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 25
 
       - name: Zbuduj moda na 1.21.4
+        working-directory: ${{ steps.find.outputs.dir }}
         run: |
+          set -o pipefail
           chmod +x gradlew
-          ./gradlew :1.21.4:build --no-daemon
+          ./gradlew :1.21.4:build --no-daemon --stacktrace 2>&1 | tee /tmp/build.log
 
       - name: Zbierz gotowy jar
+        working-directory: ${{ steps.find.outputs.dir }}
         run: |
-          mkdir -p out
-          find versions/1.21.4/build/libs build/libs -name '*.jar' \
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          find versions/1.21.4/build/libs build/libs -name '*.jar' 2>/dev/null \
             ! -name '*-sources.jar' ! -name '*-dev*.jar' \
-            -exec cp {} out/ \; 2>/dev/null || true
-          ls -la out
+            -exec cp {} "$GITHUB_WORKSPACE/out/" \;
+          ls -la "$GITHUB_WORKSPACE/out"
+          ls "$GITHUB_WORKSPACE/out"/*.jar
 
       - name: Wrzuć jar jako artefakt
         uses: actions/upload-artifact@v4
